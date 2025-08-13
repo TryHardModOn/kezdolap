@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kezdőlapom</title>
+  <meta name="description" content="Személyre szabható kezdőlap gyorslinkekkel." />
+  <style>
+    :root{
+      --bg: #0b1020;
+      --card: #131a2b;
+      --text: #e7ecff;
+      --muted: #9db0ff;
+      --accent: #6ea8fe;
+      --ring: #5a8bff55;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    @media (prefers-color-scheme: light){
+      :root{
+        --bg: #f6f7fb;
+        --card: #ffffff;
+        --text: #11152a;
+        --muted: #4b5aa9;
+        --accent: #2f6dff;
+        --ring: #2f6dff33;
+        --shadow: 0 10px 25px rgba(25,40,90,.12);
+      }
+    }
+
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 10% -10%, #14224a 0%, transparent 60%),
+                  radial-gradient(900px 700px at 110% -10%, #55286f 0%, transparent 50%),
+                  var(--bg);
+      color:var(--text);
+      display:flex; flex-direction:column; gap:18px;
+      padding:28px 28px 40px;
+    }
+
+    header{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+    .title{ font-weight:800; letter-spacing:.3px; font-size: clamp(20px, 3vw, 28px); }
+    .subtitle{ color:var(--muted); font-size:14px }
+
+    .bar{ display:flex; gap:10px; align-items:center; flex:1; }
+    .search{
+      flex:1; display:flex; align-items:center; gap:10px; padding:12px 14px;
+      background:var(--card); border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border:1px solid transparent;
+    }
+    .search:focus-within{ outline: none; border-color:var(--accent); box-shadow: var(--shadow), 0 0 0 6px var(--ring); }
+    .search input{ flex:1; background:transparent; border:0; color:var(--text); font-size:16px; outline:none }
+    .btn{
+      border:0; background:var(--accent); color:white; padding:11px 14px; border-radius:14px; font-weight:700; cursor:pointer;
+      box-shadow: var(--shadow);
+    }
+    .btn.secondary{ background:transparent; color:var(--accent); border:1px solid var(--accent) }
+
+    .grid{ display:grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap:14px; }
+    .tile{
+      position:relative; display:flex; align-items:center; gap:12px; padding:14px; border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.06);
+      box-shadow: var(--shadow);
+      text-decoration:none; color:inherit;
+      transition: transform .12s ease, box-shadow .12s ease;
+    }
+    .tile:hover{ transform: translateY(-2px); box-shadow: 0 16px 40px rgba(0,0,0,.45) }
+    .tile img{ width:28px; height:28px; border-radius:8px }
+    .tile .label{ font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+
+    .tile .menu{ position:absolute; top:8px; right:8px; display:none }
+    .tile:hover .menu{ display:flex; gap:6px }
+    .iconbtn{ border:0; background:rgba(255,255,255,.08); color:var(--text); width:28px; height:28px; border-radius:9px; cursor:pointer }
+
+    footer{ display:flex; justify-content:space-between; gap:10px; color:var(--muted); font-size:12px; margin-top:auto }
+
+    dialog{ border:1px solid rgba(255,255,255,.2); background:var(--card); color:var(--text); border-radius:16px; padding:20px; width:min(520px, 92vw); }
+    dialog form{ display:grid; gap:10px }
+    label{ font-size:13px; color:var(--muted) }
+    input[type="text"], input[type="url"]{ width:100%; padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.2); background:transparent; color:var(--text) }
+    .row{ display:flex; gap:10px }
+    .danger{ background:#d64040 }
+
+    .hidden{ display:none }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="title">Kezdőlap</div>
+      <div class="subtitle">Gyorslinkek, mentéssel (helyben, a böngészőben)</div>
+    </div>
+    <div class="bar" style="margin-left:auto">
+      <div class="search" role="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/></svg>
+        <input id="q" type="text" placeholder="Keresés a Google-on… (Enter)" autocomplete="off" />
+      </div>
+      <button class="btn" id="addBtn">+ Link</button>
+      <button class="btn secondary" id="backupBtn">Mentés/Betöltés</button>
+    </div>
+  </header>
+
+  <main class="grid" id="grid" aria-live="polite"></main>
+
+  <footer>
+    <div>Tippek: jobb klikk → "Hozzáadás a kezdőlaphoz" (mobilon), vagy állítsd be ezt az oldalt kezdőlapnak.</div>
+    <div>Adatok: <code>localStorage</code>-ban.</div>
+  </footer>
+
+  <!-- Add/Edit dialog -->
+  <dialog id="editDialog">
+    <form method="dialog" id="editForm">
+      <h3 id="dlgTitle" style="margin:0 0 6px;">Új gyorslink</h3>
+      <div class="row">
+        <div style="flex:2">
+          <label for="title">Cím</label>
+          <input id="title" type="text" required />
+        </div>
+        <div style="flex:3">
+          <label for="url">URL (https://…)</label>
+          <input id="url" type="url" required />
+        </div>
+      </div>
+      <div class="row">
+        <div style="flex:2">
+          <label for="emoji">Emoji (opcionális)</label>
+          <input id="emoji" type="text" placeholder="⭐" maxlength="4" />
+        </div>
+        <div style="flex:3">
+          <label for="color">Kártyaszín</label>
+          <input id="color" type="text" placeholder="#1f2a44 vagy 'auto'" />
+        </div>
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn secondary" value="cancel">Mégse</button>
+        <button class="btn" id="saveBtn" value="default">Mentés</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Backup dialog -->
+  <dialog id="backupDialog">
+    <form method="dialog" id="backupForm">
+      <h3 style="margin:0 0 6px;">Biztonsági mentés</h3>
+      <p class="subtitle">Másold ki a JSON-t, vagy illeszd be a visszaállításhoz.</p>
+      <textarea id="backupArea" rows="10" style="width:100%; border-radius:12px; border:1px solid rgba(255,255,255,.2); background:transparent; color:var(--text); padding:10px"></textarea>
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <button class="btn secondary" id="exportBtn">Export</button>
+          <button class="btn secondary" id="importBtn">Import</button>
+        </div>
+        <button class="btn" value="cancel">Bezár</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const LS_KEY = 'startTiles.v1';
+
+    /** Helpers **/
+    const $ = sel => document.querySelector(sel);
+    const grid = $('#grid');
+    const editDialog = $('#editDialog');
+    const backupDialog = $('#backupDialog');
+    const editForm = $('#editForm');
+    const titleIn = $('#title');
+    const urlIn = $('#url');
+    const emojiIn = $('#emoji');
+    const colorIn = $('#color');
+    const q = $('#q');
+
+    function domainFrom(url){ try{ return new URL(url).origin; }catch{ return ''; } }
+    function favicon(url){ return `https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(url)}` }
+
+    function load(){
+      const raw = localStorage.getItem(LS_KEY);
+      if(raw){
+        try{ return JSON.parse(raw); }catch{ }
+      }
+      // default tiles (példák – nyugodtan töröld)
+      return [
+        {title:'Google', url:'https://www.google.com'},
+        {title:'YouTube', url:'https://www.youtube.com'},
+        {title:'Gmail', url:'https://mail.google.com'},
+        {title:'Discord', url:'https://discord.com'},
+        {title:'ChatGPT', url:'https://chat.openai.com'},
+        {title:'Reddit', url:'https://www.reddit.com'},
+        {title:'Wikipedia', url:'https://hu.wikipedia.org'},
+        {title:'Netflix', url:'https://www.netflix.com'},
+      ];
+    }
+
+    function save(data){ localStorage.setItem(LS_KEY, JSON.stringify(data)); }
+
+    function render(){
+      grid.innerHTML = '';
+      const data = load();
+      data.forEach((t, idx) => grid.appendChild(tileEl(t, idx)));
+      // plus card
+      const add = document.createElement('a');
+      add.href = '#'; add.className='tile'; add.style.justifyContent='center'; add.style.borderStyle='dashed';
+      add.innerHTML = '<div class="label">+ Új link</div>';
+      add.addEventListener('click', (e)=>{ e.preventDefault(); openEditor(); });
+      grid.appendChild(add);
+    }
+
+    function tileEl(t, idx){
+      const a = document.createElement('a');
+      a.className = 'tile'; a.href = t.url; a.target = '_blank'; a.rel = 'noopener';
+      if(t.color && t.color !== 'auto'){
+        a.style.background = t.color;
+        a.style.border = '1px solid rgba(255,255,255,.15)';
+      }
+      a.innerHTML = `
+        <img alt="" src="${favicon(t.url)}" onerror="this.style.visibility='hidden'"/>
+        <div class="label">${t.emoji? `<span style='margin-right:6px'>${t.emoji}</span>`:''}${t.title}</div>
+        <div class="menu">
+          <button class="iconbtn" title="Szerkesztés" data-act="edit">✏️</button>
+          <button class="iconbtn" title="Törlés" data-act="del">🗑️</button>
+        </div>`;
+      a.querySelectorAll('.iconbtn').forEach(btn => btn.addEventListener('click', (e)=>{
+        e.preventDefault(); e.stopPropagation();
+        const act = e.currentTarget.dataset.act;
+        if(act==='edit') openEditor(idx);
+        if(act==='del') delTile(idx);
+      }));
+      return a;
+    }
+
+    function openEditor(index){
+      const data = load();
+      const t = (index!=null? data[index] : {title:'', url:'https://', emoji:'', color:'auto'});
+      $('#dlgTitle').textContent = index!=null? 'Gyorslink szerkesztése' : 'Új gyorslink';
+      titleIn.value = t.title || '';
+      urlIn.value = t.url || 'https://';
+      emojiIn.value = t.emoji || '';
+      colorIn.value = t.color || 'auto';
+      editDialog.returnValue = '';
+      editDialog.showModal();
+      editDialog.dataset.index = index!=null? String(index) : '';
+      setTimeout(()=> titleIn.focus(), 50);
+    }
+
+    function delTile(index){
+      const data = load();
+      if(!confirm('Biztos törlöd?')) return;
+      data.splice(index,1); save(data); render();
+    }
+
+    editForm.addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const indexStr = editDialog.dataset.index;
+      const data = load();
+      const obj = { title: titleIn.value.trim(), url: urlIn.value.trim(), emoji: emojiIn.value.trim(), color: colorIn.value.trim()||'auto' };
+      if(!/^https?:\/\//i.test(obj.url)) { alert('Az URL-nek https://-sel kell kezdődnie.'); return; }
+      if(indexStr!==''){ data[Number(indexStr)] = obj; } else { data.push(obj); }
+      save(data); editDialog.close(); render();
+    });
+
+    // Search box → Google
+    q.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter'){
+        const s = q.value.trim(); if(!s) return;
+        const url = 'https://www.google.com/search?q=' + encodeURIComponent(s);
+        window.location.href = url;
+      }
+    });
+
+    // Add & Backup buttons
+    $('#addBtn').addEventListener('click', ()=> openEditor());
+    $('#backupBtn').addEventListener('click', ()=> { backupDialog.showModal(); });
+
+    $('#exportBtn').addEventListener('click', (e)=>{
+      e.preventDefault();
+      const data = load();
+      $('#backupArea').value = JSON.stringify(data, null, 2);
+    });
+
+    $('#importBtn').addEventListener('click', (e)=>{
+      e.preventDefault();
+      try{
+        const arr = JSON.parse($('#backupArea').value);
+        if(!Array.isArray(arr)) throw new Error('Nem tömb.');
+        save(arr); render(); alert('Importálva.');
+      }catch(err){ alert('Érvénytelen JSON: ' + err.message); }
+    });
+
+    // first paint
+    render();
+  </script>
+</body>
+</html>
